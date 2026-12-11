@@ -31,15 +31,15 @@ export default function AppHeader({ navigation }: { navigation: NavigationProp<A
 }
 
 const styles = StyleSheet.create({
-  header: { paddingHorizontal: 23, paddingBottom: 14, flexDirection: "row", alignItems: "center", gap: 9, backgroundColor: "#FFFFFF", borderBottomWidth: 1, borderBottomColor: "#EEF0F5", zIndex: 5, elevation: 3 },
-  menuButton: { width: 40, height: 40, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: "#F4F1FF", borderWidth: 1, borderColor: "#E9E4FF" },
+  header: { paddingHorizontal: 20, paddingBottom: 13, flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: "#FBFEFF", borderBottomWidth: 1, borderBottomColor: "#DCECEF", zIndex: 5, elevation: 4, shadowColor: "#18344A", shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.06, shadowRadius: 8 },
+  menuButton: { width: 42, height: 42, borderRadius: 13, alignItems: "center", justifyContent: "center", backgroundColor: "#102238", borderWidth: 1, borderColor: "#1E3B53" },
   menuLines: { width: 19, gap: 4 },
-  menuLine: { width: 19, height: 2, borderRadius: 2, backgroundColor: "#5141C9" },
-  brandMark: { width: 38, height: 38, borderRadius: 12, overflow: "hidden", backgroundColor: "#554CE5", color: "#FFFFFF", textAlign: "center", textAlignVertical: "center", fontSize: 23, fontWeight: "900" },
+  menuLine: { width: 19, height: 2, borderRadius: 2, backgroundColor: "#65D8E1" },
+  brandMark: { width: 40, height: 40, borderRadius: 13, overflow: "hidden", backgroundColor: "#0AAFC4", color: "#FFFFFF", textAlign: "center", textAlignVertical: "center", fontSize: 23, fontWeight: "900" },
   brandCopy: { flex: 1, minWidth: 0 },
-  brandName: { color: "#20283B", fontSize: 20, fontWeight: "900", letterSpacing: -0.5 },
-  brandTagline: { color: "#8790A3", fontSize: 9, marginTop: 1 },
-  profileButton: { width: 50, height: 50, borderRadius: 25, overflow: "hidden", alignItems: "center", justifyContent: "center", backgroundColor: "#EDEAFF", borderWidth: 2, borderColor: "#FFFFFF" },
+  brandName: { color: "#15273A", fontSize: 20, fontWeight: "900", letterSpacing: -0.5 },
+  brandTagline: { color: "#71869B", fontSize: 9, marginTop: 2, fontWeight: "600" },
+  profileButton: { width: 46, height: 46, borderRadius: 23, overflow: "hidden", alignItems: "center", justifyContent: "center", backgroundColor: "#DDF5F7", borderWidth: 2, borderColor: "#FFFFFF", elevation: 2 },
   profileImage: { width: "100%", height: "100%", borderRadius: 25 },
-  profileInitial: { color: "#6D28D9", fontSize: 18, fontWeight: "800" },
+  profileInitial: { color: "#087D96", fontSize: 18, fontWeight: "900" },
 });

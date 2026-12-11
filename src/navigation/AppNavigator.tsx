@@ -18,6 +18,7 @@ import ResultScreen from "../screens/Exam/ResultScreen";
 import AnalysisScreen from "../screens/Exam/AnalysisScreen";
 import SubjectPerformanceScreen from "../screens/Exam/SubjectPerformanceScreen";
 import AllExamsScreen from "../screens/Exam/AllExamsScreen";
+import MyExamsScreen from "../screens/Exam/MyExamsScreen";
 import LegalInfoScreen from "../screens/Legal/LegalInfoScreen";
 import LeaderboardScreen from "../screens/Community/LeaderboardScreen";
 import MessagesScreen from "../screens/Community/MessagesScreen";
@@ -35,6 +36,7 @@ export type AppStackParamList = {
 
   Home: undefined;
   AllExams: undefined;
+  MyExams: undefined;
 
   Profile: undefined;
   MyLearning: undefined;
@@ -137,6 +139,7 @@ export type AppStackParamList = {
     score: number;
     total: number;
     attemptId?: string;
+    viewMode?: "solution" | "analysis";
   };
 
   // ==========================================
@@ -217,6 +220,11 @@ const AppNavigator = ({
        name="AllExams"
        component={AllExamsScreen}
        />
+      <Stack.Screen
+        name="MyExams"
+        component={MyExamsScreen}
+        options={{ headerShown: false, contentStyle: { paddingTop: 0 } }}
+      />
       {/* ======================================
           PROFILE
       ====================================== */}

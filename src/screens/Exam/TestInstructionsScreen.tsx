@@ -16,6 +16,7 @@ import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import type { AppStackParamList } from "../../navigation/AppNavigator";
 import { API_BASE_URL } from "../../config/api";
 import { getSavedUser, getToken } from "../../services/authService";
+import CouponCodeModal from "../../components/CouponCodeModal";
 
 type Props = NativeStackScreenProps<
   AppStackParamList,
@@ -97,6 +98,7 @@ const TestInstructionsScreen = ({
     useState(false);
   const [premiumExamId, setPremiumExamId] = useState<string | null>(null);
   const [buyingPremium, setBuyingPremium] = useState(false);
+  const [couponModalVisible, setCouponModalVisible] = useState(false);
   const [retryKey, setRetryKey] = useState(0);
 
   /* ================================================= */
@@ -196,7 +198,7 @@ const TestInstructionsScreen = ({
     }
   }, [testId, subjectId, retryKey]);
 
-  const buyPremiumForExam = async () => {
+  const buyPremiumForExam = async (couponCode = "") => {
     if (!premiumExamId || buyingPremium) return;
     setBuyingPremium(true);
     try {
@@ -210,7 +212,7 @@ const TestInstructionsScreen = ({
       const orderResponse = await fetch(`${API_BASE_URL}/api/v1/payment/create-order`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ examId: premiumExamId }),
+        body: JSON.stringify({ examId: premiumExamId, couponCode }),
       });
       const orderData = await orderResponse.json();
       if (orderResponse.status === 409) {
@@ -325,7 +327,7 @@ const TestInstructionsScreen = ({
         {premiumExamId && (
           <TouchableOpacity
             style={styles.buyPremiumButton}
-            onPress={buyPremiumForExam}
+            onPress={() => setCouponModalVisible(true)}
             disabled={buyingPremium}
           >
             {buyingPremium ? <ActivityIndicator color="#FFFFFF" /> : (
@@ -389,6 +391,7 @@ const TestInstructionsScreen = ({
 
   return (
     <SafeAreaView edges={["left", "right"]} style={styles.safe}>
+      <CouponCodeModal visible={couponModalVisible} onSkip={() => { setCouponModalVisible(false); void buyPremiumForExam(); }} onApply={(code) => { setCouponModalVisible(false); void buyPremiumForExam(code); }} />
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={

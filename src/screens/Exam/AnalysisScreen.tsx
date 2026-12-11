@@ -156,7 +156,9 @@ const AnalysisScreen = ({
     score,
     total,
     attemptId,
+    viewMode,
   } = route.params;
+  const solutionMode = viewMode === "solution";
 
   /* ================================================= */
   /* STATE */
@@ -176,6 +178,13 @@ const AnalysisScreen = ({
 
   const [error, setError] =
     useState("");
+  const [solutionIndex, setSolutionIndex] = useState(0);
+  const [solutionChoices, setSolutionChoices] = useState<Record<string, number>>({});
+
+  useEffect(() => {
+    setSolutionIndex(0);
+    setSolutionChoices({});
+  }, [attemptId]);
 
   const [filter, setFilter] =
     useState<
@@ -575,6 +584,8 @@ const AnalysisScreen = ({
   const filteredQuestions =
     useMemo(() => {
 
+      if (solutionMode) return questions[solutionIndex] ? [questions[solutionIndex]] : [];
+
       if (
         filter === "all"
       ) {
@@ -592,6 +603,8 @@ const AnalysisScreen = ({
       questions,
       filter,
       getQuestionStatus,
+      solutionMode,
+      solutionIndex,
     ]);
 
 
@@ -802,7 +815,7 @@ const AnalysisScreen = ({
           <Text
             style={styles.title}
           >
-            Detailed Analysis
+            {solutionMode ? "Solution" : "Detailed Analysis"}
           </Text>
 
           <View
@@ -823,7 +836,7 @@ const AnalysisScreen = ({
         >
 
           <Text
-            style={styles.testTitle}
+            style={[styles.testTitle, solutionMode && { fontSize: 19 }]}
           >
             {test?.name ||
               test?.title ||
@@ -835,13 +848,13 @@ const AnalysisScreen = ({
               styles.testSubtitle
             }
           >
-            Question-wise analysis
+            {solutionMode ? `Question ${solutionIndex + 1} of ${questions.length}` : "Question-wise analysis"}
           </Text>
 
 
           {/* SUMMARY */}
 
-          <View
+          {!solutionMode && <View
             style={
               styles.summaryRow
             }
@@ -875,12 +888,12 @@ const AnalysisScreen = ({
               label="Accuracy"
             />
 
-          </View>
+          </View>}
 
 
           {/* SECOND SUMMARY */}
 
-          <View
+          {!solutionMode && <View
             style={
               styles.secondSummaryRow
             }
@@ -910,7 +923,7 @@ const AnalysisScreen = ({
               type="skipped"
             />
 
-          </View>
+          </View>}
 
         </View>
 
@@ -919,7 +932,7 @@ const AnalysisScreen = ({
         {/* FILTER TABS */}
         {/* ========================================== */}
 
-        <View
+        {!solutionMode && <View
           style={styles.tabs}
         >
 
@@ -963,7 +976,7 @@ const AnalysisScreen = ({
             }
           />
 
-        </View>
+        </View>}
 
 
         {/* ========================================== */}
@@ -1021,15 +1034,13 @@ const AnalysisScreen = ({
                   question._id
                 );
 
-              const selectedOption =
-                normalizeOptionIndex(
-                  answer?.selectedOption
-                );
+              const selectedOption = solutionMode
+                ? solutionChoices[question._id] ?? null
+                : normalizeOptionIndex(answer?.selectedOption);
 
-              const status =
-                getQuestionStatus(
-                  question
-                );
+              const status = solutionMode
+                ? selectedOption === null ? "skipped" : selectedOption === correctOption ? "correct" : "incorrect"
+                : getQuestionStatus(question);
               const explanationImages = question.explanationImages?.length
                 ? question.explanationImages
                 : question.explanationImage ? [question.explanationImage] : [];
@@ -1040,9 +1051,7 @@ const AnalysisScreen = ({
                   key={
                     question._id
                   }
-                  style={
-                    styles.questionCard
-                  }
+                  style={[styles.questionCard, solutionMode && { padding: 16, borderRadius: 2 }]}
                 >
 
                   {/* ================================= */}
@@ -1077,7 +1086,7 @@ const AnalysisScreen = ({
                             styles.questionNumberTextWhite,
                         ]}
                       >
-                        {index + 1}
+                      {(solutionMode ? solutionIndex : index) + 1}
                       </Text>
                     </View>
 
@@ -1094,10 +1103,10 @@ const AnalysisScreen = ({
                         }
                       >
                         Question{" "}
-                        {index + 1}
+                        {(solutionMode ? solutionIndex : index) + 1}
                       </Text>
 
-                      <Text
+                      {(!solutionMode || selectedOption !== null) && <Text
                         style={[
                           styles.statusText,
                           status ===
@@ -1118,7 +1127,7 @@ const AnalysisScreen = ({
                             "incorrect"
                           ? "✕ Incorrect"
                           : "— Skipped"}
-                      </Text>
+                      </Text>}
 
                     </View>
 
@@ -1130,9 +1139,7 @@ const AnalysisScreen = ({
                   {/* ================================= */}
 
                   <Text
-                    style={
-                      styles.questionText
-                    }
+                    style={[styles.questionText, solutionMode && { fontSize: 21, lineHeight: 30, fontWeight: "400", color: "#000000", marginTop: 16, marginBottom: 20, letterSpacing: 0, fontFamily: "Arial" }]}
                   >
                     {getQuestionText(
                       question
@@ -1160,9 +1167,7 @@ const AnalysisScreen = ({
                       optionIndex
                     ) => {
 
-                      const isCorrect =
-                        correctOption ===
-                        optionIndex;
+                      const isCorrect = correctOption === optionIndex && (!solutionMode || selectedOption !== null);
 
                       const isSelected =
                         selectedOption ===
@@ -1170,17 +1175,22 @@ const AnalysisScreen = ({
 
 
                       return (
-                        <View
+                        <TouchableOpacity
                           key={`${question._id}-${optionIndex}`}
+                          activeOpacity={solutionMode ? 0.8 : 1}
+                          onPress={() => { if (solutionMode) setSolutionChoices((current) => ({ ...current, [question._id]: optionIndex })); }}
                           style={[
                             styles.option,
+                            solutionMode && { minHeight: 50, paddingVertical: 12, paddingHorizontal: 16, marginTop: 5, borderRadius: 2, backgroundColor: "#FFFFFF" },
 
                             isCorrect &&
                               styles.correctOption,
+                            solutionMode && isCorrect && { backgroundColor: "#22AD5F", borderColor: "#22AD5F" },
 
                             isSelected &&
                               !isCorrect &&
                               styles.wrongOption,
+                            solutionMode && isSelected && !isCorrect && { backgroundColor: "#C6382D", borderColor: "#C6382D" },
 
                             isSelected &&
                               isCorrect &&
@@ -1208,6 +1218,8 @@ const AnalysisScreen = ({
                                 (isCorrect ||
                                   isSelected) &&
                                   styles.optionLabelWhite,
+                                solutionMode && { color: "#000000", fontFamily: "Arial" },
+                                solutionMode && (isCorrect || isSelected) && { color: "#FFFFFF" },
                               ]}
                             >
                               {String.fromCharCode(
@@ -1222,13 +1234,16 @@ const AnalysisScreen = ({
                           <Text
                             style={[
                               styles.optionText,
+                              solutionMode && { fontSize: 18, lineHeight: 24, fontWeight: "400", color: "#333333", fontFamily: "Arial" },
 
                               isCorrect &&
                                 styles.correctOptionText,
 
                               isSelected &&
                                 !isCorrect &&
-                                styles.wrongOptionText,
+                                  styles.wrongOptionText,
+                                solutionMode && { color: "#000000", fontFamily: "Arial" },
+                                solutionMode && (isCorrect || isSelected) && { color: "#FFFFFF" },
                             ]}
                           >
                             {option}
@@ -1239,9 +1254,7 @@ const AnalysisScreen = ({
 
                           {isCorrect && (
                             <Text
-                              style={
-                                styles.correctText
-                              }
+                              style={[styles.correctText, solutionMode && { color: "#FFFFFF", fontFamily: "Arial" }]}
                             >
                               Correct
                             </Text>
@@ -1252,17 +1265,13 @@ const AnalysisScreen = ({
 
                           {isSelected && (
                             <Text
-                              style={
-                                isCorrect
-                                  ? styles.yourCorrectText
-                                  : styles.yourWrongText
-                              }
+                              style={[isCorrect ? styles.yourCorrectText : styles.yourWrongText, solutionMode && { color: "#FFFFFF", fontFamily: "Arial" }]}
                             >
                               Your Answer
                             </Text>
                           )}
 
-                        </View>
+                        </TouchableOpacity>
                       );
                     }
                   )}
@@ -1272,7 +1281,7 @@ const AnalysisScreen = ({
                   {/* SKIPPED */}
                   {/* ================================= */}
 
-                  {status ===
+                  {!solutionMode && status ===
                     "skipped" && (
                     <View
                       style={
@@ -1302,7 +1311,7 @@ const AnalysisScreen = ({
                   {/* CORRECT ANSWER */}
                   {/* ================================= */}
 
-                  <View
+                  {(!solutionMode || selectedOption !== null) && <View
                     style={
                       styles.answerBox
                     }
@@ -1310,7 +1319,7 @@ const AnalysisScreen = ({
 
                     <Text
                       style={
-                        styles.answerTitle
+                        [styles.answerTitle, solutionMode && { color: "#000000", fontFamily: "Arial" }]
                       }
                     >
                       Correct Answer
@@ -1318,7 +1327,7 @@ const AnalysisScreen = ({
 
                     <Text
                       style={
-                        styles.answerValue
+                        [styles.answerValue, solutionMode && { color: "#000000", fontFamily: "Arial" }]
                       }
                     >
                       {correctOption !==
@@ -1330,15 +1339,14 @@ const AnalysisScreen = ({
                         : "—"}
                     </Text>
 
-                  </View>
+                  </View>}
 
 
                   {/* ================================= */}
                   {/* YOUR ANSWER */}
                   {/* ================================= */}
 
-                  {status !==
-                    "skipped" && (
+                  {(!solutionMode && status !== "skipped" || solutionMode && selectedOption !== null) && (
                     <View
                       style={
                         styles.yourAnswerBox
@@ -1355,7 +1363,7 @@ const AnalysisScreen = ({
 
                       <Text
                         style={
-                          styles.yourAnswerValue
+                        [styles.yourAnswerValue, solutionMode && { color: "#111111", fontFamily: "Arial" }]
                         }
                       >
                         {selectedOption !==
@@ -1375,22 +1383,16 @@ const AnalysisScreen = ({
                   {/* EXPLANATION */}
                   {/* ================================= */}
 
-                  {(question.explanation || explanationImages.length > 0) && (
-                    <View
-                      style={
-                        styles.explanation
-                      }
-                    >
+                  {(question.explanation || explanationImages.length > 0) && (!solutionMode || selectedOption !== null) && (
+                    <View style={[styles.explanation, solutionMode && { marginTop: 20, padding: 16, borderRadius: 2, backgroundColor: "#FFFFFF" }]}>
 
                       <Text
-                        style={
-                          styles.explanationTitle
-                        }
+                      style={[styles.explanationTitle, solutionMode && { fontSize: 20, color: "#111111", fontFamily: "Arial", fontWeight: "700" }]}
                       >
                         Explanation
                       </Text>
 
-                      {!!question.explanation && <Text style={styles.explanationText}>
+                      {!!question.explanation && <Text style={[styles.explanationText, solutionMode && { fontSize: 18, lineHeight: 30, marginTop: 10, color: "#000000", fontFamily: "Arial", fontWeight: "400" }]}>
                         {question.explanation}
                       </Text>}
 
@@ -1410,6 +1412,17 @@ const AnalysisScreen = ({
             }
           )
         )}
+
+
+        {solutionMode && questions.length > 0 && <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: 16, paddingVertical: 18 }}>
+          <TouchableOpacity disabled={solutionIndex === 0} onPress={() => setSolutionIndex((value) => Math.max(0, value - 1))} style={{ paddingVertical: 12, paddingHorizontal: 18, borderRadius: 10, backgroundColor: solutionIndex === 0 ? "#E5E7EB" : "#EDE9FE" }}>
+            <Text style={{ color: solutionIndex === 0 ? "#9CA3AF" : "#6D28D9", fontWeight: "800" }}>← Previous</Text>
+          </TouchableOpacity>
+          <Text style={{ color: "#64748B", fontWeight: "700" }}>{solutionIndex + 1} / {questions.length}</Text>
+          <TouchableOpacity disabled={solutionIndex >= questions.length - 1} onPress={() => setSolutionIndex((value) => Math.min(questions.length - 1, value + 1))} style={{ paddingVertical: 12, paddingHorizontal: 18, borderRadius: 10, backgroundColor: solutionIndex >= questions.length - 1 ? "#E5E7EB" : "#6D28D9" }}>
+            <Text style={{ color: solutionIndex >= questions.length - 1 ? "#9CA3AF" : "#FFFFFF", fontWeight: "800" }}>Next →</Text>
+          </TouchableOpacity>
+        </View>}
 
 
         {/* ========================================== */}

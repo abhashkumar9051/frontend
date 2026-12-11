@@ -32,6 +32,7 @@ import {
 import { API_BASE_URL } from "../../config/api";
 import { getSavedUser, getToken } from "../../services/authService";
 import { getCachedJson } from "../../services/queryCache";
+import CouponCodeModal from "../../components/CouponCodeModal";
 
 type Props =
   NativeStackScreenProps<
@@ -64,6 +65,8 @@ interface Test {
   order?: number;
   isActive?: boolean;
 }
+
+interface AttemptSummary { _id: string; testId: string | { _id: string }; accuracy?: number }
 
 // ==========================================
 // API URL
@@ -99,6 +102,7 @@ const TestSeriesDetailScreen = ({
 
   const [tests, setTests] =
     useState<Test[]>([]);
+  const [attempts, setAttempts] = useState<AttemptSummary[]>([]);
 
   const [loading, setLoading] =
     useState(true);
@@ -109,6 +113,7 @@ const TestSeriesDetailScreen = ({
   const [error, setError] =
     useState("");
   const [buyingPremium, setBuyingPremium] = useState(false);
+  const [couponModalVisible, setCouponModalVisible] = useState(false);
 
   // ========================================
   // FETCH SERIES + TESTS
@@ -242,6 +247,13 @@ const TestSeriesDetailScreen = ({
         setTests(
           sortedTests
         );
+        if (token) {
+          try {
+            const response = await fetch(`${API_URL}/api/v1/attempts/recent?limit=100`, { headers: { Authorization: `Bearer ${token}` } });
+            const attemptData = await response.json();
+            setAttempts(response.ok ? attemptData.attempts || [] : []);
+          } catch { setAttempts([]); }
+        } else setAttempts([]);
 
         // ==================================
         // GET SUBJECT NAME
@@ -336,7 +348,7 @@ const TestSeriesDetailScreen = ({
   // OPEN TEST
   // ========================================
 
-  const buyExamPremium = async () => {
+  const buyExamPremium = async (couponCode = "") => {
     if (buyingPremium) return;
     const examId = (series?.subjectId && typeof series.subjectId === "object" ? series.subjectId.examId : undefined) || series?.examId;
     if (!examId) {
@@ -356,7 +368,7 @@ const TestSeriesDetailScreen = ({
       const orderResponse = await fetch(`${API_BASE_URL}/api/v1/payment/create-order`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ examId }),
+        body: JSON.stringify({ examId, couponCode }),
       });
       const orderData = await orderResponse.json();
       if (orderResponse.status === 409) {
@@ -416,7 +428,7 @@ const TestSeriesDetailScreen = ({
     test: Test
   ) => {
     if (series?.isPremium && !series.isUnlocked && !test.isFree) {
-      buyExamPremium();
+      setCouponModalVisible(true);
       return;
     }
     navigation.navigate(
@@ -488,6 +500,7 @@ const TestSeriesDetailScreen = ({
     <SafeAreaView edges={["left", "right"]}
       style={styles.safe}
     >
+      <CouponCodeModal visible={couponModalVisible} onSkip={() => { setCouponModalVisible(false); void buyExamPremium(); }} onApply={(code) => { setCouponModalVisible(false); void buyExamPremium(code); }} />
       <ScrollView
         showsVerticalScrollIndicator={
           false
@@ -596,7 +609,7 @@ const TestSeriesDetailScreen = ({
 
           {series?.isPremium && !series.isUnlocked && (
             <TouchableOpacity
-              onPress={buyExamPremium}
+              onPress={() => setCouponModalVisible(true)}
               disabled={buyingPremium}
               activeOpacity={0.85}
               style={{ marginTop: 16, paddingHorizontal: 22, paddingVertical: 12, borderRadius: 12, backgroundColor: "#6D28D9", flexDirection: "row", alignItems: "center", justifyContent: "center" }}
@@ -754,6 +767,13 @@ const TestSeriesDetailScreen = ({
               test,
               index
             ) => {
+              const attempt = attempts.find((item) => {
+                const attemptedTestId =
+                  item.testId && typeof item.testId === "object"
+                    ? item.testId._id
+                    : item.testId;
+                return attemptedTestId != null && String(attemptedTestId) === test._id;
+              });
               const questionCount =
                 test.questionsCount ??
                 test.questions ??
@@ -778,14 +798,8 @@ const TestSeriesDetailScreen = ({
                   style={
                     styles.test
                   }
-                  onPress={() =>
-                    openTest(
-                      test
-                    )
-                  }
-                  activeOpacity={
-                    0.85
-                  }
+                  onPress={() => openTest(test)}
+                  activeOpacity={0.85}
                 >
                   {/* NUMBER */}
 
@@ -851,6 +865,12 @@ const TestSeriesDetailScreen = ({
                         }
                       </Text>
                     ) : null}
+                    {attempt ? <Text style={{ color: "#7C3AED", fontSize: 11, fontWeight: "800", marginTop: 6 }}>{Math.round(attempt.accuracy || 0)}% · Attempted</Text> : null}
+                    {attempt && <View style={{ flexDirection: "row", gap: 8, marginTop: 8 }}>
+                      <TouchableOpacity onPress={() => navigation.navigate("Analysis", { testId: test._id, subjectId, score: 0, total: questionCount, attemptId: attempt._id, viewMode: "solution" })}><Text style={{ color: "#6D28D9", fontSize: 11, fontWeight: "800" }}>Solution</Text></TouchableOpacity>
+                      <TouchableOpacity onPress={() => navigation.navigate("Analysis", { testId: test._id, subjectId, score: 0, total: questionCount, attemptId: attempt._id })}><Text style={{ color: "#6D28D9", fontSize: 11, fontWeight: "800" }}>Analysis</Text></TouchableOpacity>
+                      <TouchableOpacity onPress={() => openTest(test)}><Text style={{ color: "#0891B2", fontSize: 11, fontWeight: "800" }}>Reattempt →</Text></TouchableOpacity>
+                    </View>}
                   </View>
 
                   {/* RIGHT */}
@@ -880,13 +900,13 @@ const TestSeriesDetailScreen = ({
                       </Text>
                     )}
 
-                    <Text
+                    <TouchableOpacity onPress={() => openTest(test)}
                       style={
-                        styles.arrow
+                        { paddingHorizontal: 8, paddingVertical: 4 }
                       }
                     >
-                      ›
-                    </Text>
+                      <Text style={styles.arrow}>›</Text>
+                    </TouchableOpacity>
                   </View>
                 </TouchableOpacity>
               );
@@ -901,7 +921,7 @@ const TestSeriesDetailScreen = ({
         {!pyq && series?.isPremium && tests.length > 0 && (
             <TouchableOpacity
               disabled={Boolean(series.isUnlocked || buyingPremium)}
-              onPress={buyExamPremium}
+              onPress={() => setCouponModalVisible(true)}
               activeOpacity={0.85}
               style={[styles.bottomCard, series.isUnlocked && styles.bottomCardUnlocked]}
             >
@@ -920,8 +940,8 @@ const TestSeriesDetailScreen = ({
                   }
                 >
                   {series.isUnlocked
-                    ? "Your exam package is active for the current validity period."
-                    : "Tap here to pay securely and unlock every premium mock in this exam."}
+                    ? "Your exam package is active for 6 months from purchase."
+                    : "Tap here to pay securely and unlock every premium mock in this exam for 6 months."}
                 </Text>
               </View>
 

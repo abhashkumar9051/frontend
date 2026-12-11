@@ -34,6 +34,7 @@ import {
 import { API_BASE_URL } from "../../config/api";
 import { getCachedJson } from "../../services/queryCache";
 import { getSavedUser, getToken } from "../../services/authService";
+import CouponCodeModal from "../../components/CouponCodeModal";
 
 type Props = NativeStackScreenProps<
   AppStackParamList,
@@ -106,10 +107,11 @@ const ExamDetailsScreen = ({
   const [error, setError] =
     useState("");
 
-  const [tab, setTab] = useState("overview");
+  const [tab, setTab] = useState("subjects");
   const [isFavorite, setIsFavorite] = useState(false);
   const [premiumUnlocked, setPremiumUnlocked] = useState(false);
   const [buyingPremium, setBuyingPremium] = useState(false);
+  const [couponModalVisible, setCouponModalVisible] = useState(false);
 
   const refreshPremiumStatus = useCallback(async () => {
     try {
@@ -131,7 +133,7 @@ const ExamDetailsScreen = ({
     }, [refreshPremiumStatus])
   );
 
-  const buyExamPremium = async () => {
+  const buyExamPremium = async (couponCode = "") => {
     if (buyingPremium) return;
     const examName = exam?.name || "Exam";
     setBuyingPremium(true);
@@ -145,7 +147,7 @@ const ExamDetailsScreen = ({
       const orderResponse = await fetch(`${API_BASE_URL}/api/v1/payment/create-order`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ examId }),
+        body: JSON.stringify({ examId, couponCode }),
       });
       const orderData = await orderResponse.json();
       if (!orderResponse.ok) throw new Error(orderData.message || "Could not start payment.");
@@ -501,7 +503,8 @@ const ExamDetailsScreen = ({
     .reduce((total, item) => total + Number(item.price || 0), 0);
   const offerPrice = Number(exam.offerPrice || 0);
   const offerActive = exam.isOfferActive === true || (exam.isOfferActive == null && offerPrice > 0);
-  const hasOffer = offerActive && offerPrice >= 0 && offerPrice < packagePrice;
+  const hasCustomPrice = offerActive && offerPrice >= 0;
+  const hasOffer = hasCustomPrice && offerPrice < packagePrice;
 
   const pyqSeries = testSeries.filter(
     (item) => item.type === "pyq"
@@ -583,6 +586,7 @@ const ExamDetailsScreen = ({
       edges={["left", "right"]}
     >
       <StatusBar barStyle="dark-content" />
+      <CouponCodeModal visible={couponModalVisible} onSkip={() => { setCouponModalVisible(false); void buyExamPremium(); }} onApply={(code) => { setCouponModalVisible(false); void buyExamPremium(code); }} />
 
       <ScrollView
         showsVerticalScrollIndicator={
@@ -730,7 +734,7 @@ const ExamDetailsScreen = ({
         {testSeries.some((item) => item.isPremium) && (
           <TouchableOpacity
             disabled={premiumUnlocked || buyingPremium}
-            onPress={buyExamPremium}
+            onPress={() => setCouponModalVisible(true)}
             style={{
               marginHorizontal: 18,
               marginTop: 16,
@@ -753,7 +757,8 @@ const ExamDetailsScreen = ({
                       <View style={{ position: "absolute", left: -2, right: -2, top: "52%", height: 3, borderRadius: 2, backgroundColor: "#FF3030" }} />
                     </View>
                   )}
-                  <Text style={{ color: "#FFFFFF", fontSize: 15, fontWeight: "700" }}>₹{hasOffer ? offerPrice : packagePrice}</Text>
+                  <Text style={{ color: "#FFFFFF", fontSize: 15, fontWeight: "700" }}>₹{hasCustomPrice ? offerPrice : packagePrice}</Text>
+                  <Text style={{ width: "100%", color: "#E0E7FF", fontSize: 12, fontWeight: "600", textAlign: "center", marginTop: 4 }}>Valid for 6 months</Text>
                 </View>
               )
             )}

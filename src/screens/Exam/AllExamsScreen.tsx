@@ -1,6 +1,7 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import {
+  Alert,
   ActivityIndicator,
   FlatList,
   StatusBar,
@@ -15,6 +16,8 @@ import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import type { AppStackParamList } from "../../navigation/AppNavigator";
 import { getExams, type Exam } from "../../services/examService";
+import { getToken } from "../../services/authService";
+import { API_BASE_URL } from "../../config/api";
 
 type Props = NativeStackScreenProps<AppStackParamList, "AllExams">;
 
@@ -23,6 +26,8 @@ const AllExamsScreen = ({ navigation }: Props) => {
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [enrolledIds, setEnrolledIds] = useState<string[]>([]);
+  const [updatingExamId, setUpdatingExamId] = useState("");
 
   const loadExams = useCallback(async (forceRefresh = false) => {
     try {
@@ -31,12 +36,43 @@ const AllExamsScreen = ({ navigation }: Props) => {
 
       const data = await getExams(forceRefresh);
       setExams(Array.isArray(data) ? data : []);
+      const token = await getToken();
+      if (token) {
+        const enrolledResponse = await fetch(`${API_BASE_URL}/api/v1/auth/enrolled-exams`, {
+          headers: { Accept: "application/json", Authorization: `Bearer ${token}` },
+        });
+        const enrolledData = await enrolledResponse.json();
+        if (enrolledResponse.ok && enrolledData.success) {
+          setEnrolledIds(Array.isArray(enrolledData.exams) ? enrolledData.exams.map((exam: Exam) => exam._id) : []);
+        }
+      }
     } catch (err: any) {
       setError(err?.message || "Exams load nahi ho paaye.");
     } finally {
       setLoading(false);
     }
   }, []);
+
+  const toggleEnrollment = async (exam: Exam) => {
+    setUpdatingExamId(exam._id);
+    try {
+      const token = await getToken();
+      if (!token) throw new Error("Please sign in to add an exam.");
+      const isEnrolled = enrolledIds.includes(exam._id);
+      const response = await fetch(`${API_BASE_URL}/api/v1/auth/enrolled-exams${isEnrolled ? `/${exam._id}` : ""}`, {
+        method: isEnrolled ? "DELETE" : "POST",
+        headers: { Accept: "application/json", Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        ...(isEnrolled ? {} : { body: JSON.stringify({ examId: exam._id }) }),
+      });
+      const result = await response.json();
+      if (!response.ok || !result.success) throw new Error(result.message || "Could not update your enrolled exams.");
+      setEnrolledIds((current) => isEnrolled ? current.filter((id) => id !== exam._id) : [...current, exam._id]);
+    } catch (err: any) {
+      Alert.alert("Could not update exams", err?.message || "Please try again.");
+    } finally {
+      setUpdatingExamId("");
+    }
+  };
 
   useEffect(() => {
     loadExams();
@@ -121,15 +157,12 @@ const AllExamsScreen = ({ navigation }: Props) => {
             </Text>
           }
           renderItem={({ item, index }) => (
-            <TouchableOpacity
-              activeOpacity={0.8}
-              style={styles.examCard}
-              onPress={() =>
-                navigation.navigate("ExamDetails", {
-                  examId: item._id,
-                })
-              }
-            >
+            <View style={styles.examCard}>
+              <TouchableOpacity
+                activeOpacity={0.8}
+                style={styles.examMain}
+                onPress={() => navigation.navigate("ExamDetails", { examId: item._id })}
+              >
               <View
                 style={[
                   styles.iconBox,
@@ -156,7 +189,18 @@ const AllExamsScreen = ({ navigation }: Props) => {
               </View>
 
               <Text style={styles.arrow}>›</Text>
-            </TouchableOpacity>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.enrollButton, enrolledIds.includes(item._id) && styles.enrolledButton]}
+                disabled={updatingExamId === item._id}
+                onPress={() => toggleEnrollment(item)}
+                activeOpacity={0.8}
+              >
+                <Text style={[styles.enrollButtonText, enrolledIds.includes(item._id) && styles.enrolledButtonText]}>
+                  {updatingExamId === item._id ? "…" : enrolledIds.includes(item._id) ? "✓ Added" : "+ Add"}
+                </Text>
+              </TouchableOpacity>
+            </View>
           )}
           refreshing={loading}
           onRefresh={() => loadExams(true)}
@@ -225,8 +269,6 @@ const styles = StyleSheet.create({
     flexGrow: 1,
   },
   examCard: {
-    flexDirection: "row",
-    alignItems: "center",
     backgroundColor: "#FFFFFF",
     borderRadius: 17,
     padding: 14,
@@ -235,6 +277,11 @@ const styles = StyleSheet.create({
     borderColor: "#F1F5F9",
     elevation: 2,
   },
+  examMain: { flexDirection: "row", alignItems: "center", padding: 14, paddingBottom: 10 },
+  enrollButton: { alignSelf: "flex-end", backgroundColor: "#0A91A8", borderRadius: 10, paddingHorizontal: 14, paddingVertical: 8, marginHorizontal: 14, marginBottom: 12 },
+  enrolledButton: { backgroundColor: "#E5F6EF" },
+  enrollButtonText: { color: "#FFFFFF", fontSize: 11, fontWeight: "800" },
+  enrolledButtonText: { color: "#168653" },
   iconBox: {
     width: 52,
     height: 52,

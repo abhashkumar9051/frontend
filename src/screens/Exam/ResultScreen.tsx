@@ -91,6 +91,7 @@ const ResultScreen = ({ route, navigation }: Props) => {
       score: numericScore,
       total: totalQuestions,
       attemptId,
+      viewMode: "analysis",
     });
   };
 
@@ -215,16 +216,32 @@ const ResultScreen = ({ route, navigation }: Props) => {
           </View>
         </View>
 
-        {/* ANALYSIS BUTTON */}
+        {/* POST-SUBMISSION ACTIONS */}
 
         <TouchableOpacity
           style={styles.primary}
-          onPress={handleAnalysis}
+          onPress={() => navigation.navigate("Analysis", { testId, subjectId, score: numericScore, total: totalQuestions, attemptId, viewMode: "solution" })}
           activeOpacity={0.8}
         >
           <Text style={styles.primaryText}>
-            View Detailed Analysis
+            View Solution
           </Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={styles.secondary}
+          onPress={handleAnalysis}
+          activeOpacity={0.8}
+        >
+          <Text style={styles.secondaryText}>View Analysis</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={styles.secondary}
+          onPress={() => navigation.navigate("TestInstructions", { testId, subjectId })}
+          activeOpacity={0.8}
+        >
+          <Text style={styles.secondaryText}>Reattempt Test</Text>
         </TouchableOpacity>
 
         <TouchableOpacity

@@ -7,8 +7,10 @@ import React, {
   useEffect,
   useState,
 } from "react";
+import { useFocusEffect } from "@react-navigation/native";
 
 import {
+  Alert,
   ActivityIndicator,
   RefreshControl,
   View,
@@ -61,6 +63,9 @@ const HomeScreen = ({ navigation }: Props) => {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
   const [searchText, setSearchText] = useState("");
+  const [enrolledExams, setEnrolledExams] = useState<Exam[]>([]);
+  const [enrolledLoading, setEnrolledLoading] = useState(true);
+  const [enrollmentBusyId, setEnrollmentBusyId] = useState("");
 type DashboardStats = {
   testsTaken: number;
   averageScore: number;
@@ -116,6 +121,53 @@ const [featuredTest, setFeaturedTest] = useState<FeaturedTest | null>(null);
 const [featuredLoading, setFeaturedLoading] = useState(true);
 const [recentAttempts, setRecentAttempts] = useState<RecentAttempt[]>([]);
 const [recentLoading, setRecentLoading] = useState(true);
+
+const fetchEnrolledExams = useCallback(async () => {
+  try {
+    setEnrolledLoading(true);
+    const token = await getToken();
+    if (!token) {
+      setEnrolledExams([]);
+      return;
+    }
+    const response = await fetch(`${API_BASE_URL}/api/v1/auth/enrolled-exams`, {
+      headers: { Accept: "application/json", Authorization: `Bearer ${token}` },
+    });
+    const result = await response.json();
+    if (!response.ok || !result.success) throw new Error(result.message || "Could not load enrolled exams.");
+    setEnrolledExams(Array.isArray(result.exams) ? result.exams : []);
+  } catch (fetchError) {
+    console.warn("ENROLLED EXAMS ERROR:", fetchError);
+  } finally {
+    setEnrolledLoading(false);
+  }
+}, []);
+
+const toggleExamEnrollment = async (exam: Exam) => {
+  setEnrollmentBusyId(exam._id);
+  try {
+    const token = await getToken();
+    if (!token) throw new Error("Please sign in to add an exam.");
+    const isEnrolled = enrolledExams.some((item) => item._id === exam._id);
+    const response = await fetch(`${API_BASE_URL}/api/v1/auth/enrolled-exams${isEnrolled ? `/${exam._id}` : ""}`, {
+      method: isEnrolled ? "DELETE" : "POST",
+      headers: { Accept: "application/json", Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      ...(isEnrolled ? {} : { body: JSON.stringify({ examId: exam._id }) }),
+    });
+    const result = await response.json();
+    if (!response.ok || !result.success) throw new Error(result.message || "Could not update your exams.");
+    setEnrolledExams((current) => isEnrolled ? current.filter((item) => item._id !== exam._id) : [...current, exam]);
+  } catch (error: any) {
+    Alert.alert("Could not update exams", error?.message || "Please try again.");
+  } finally {
+    setEnrollmentBusyId("");
+  }
+};
+
+useFocusEffect(useCallback(() => {
+  fetchEnrolledExams();
+  return undefined;
+}, [fetchEnrolledExams]));
 
   const prefetchExamDestinations = useCallback(async (availableExams: Exam[]) => {
     const token = await getToken();
@@ -510,13 +562,11 @@ const fetchExams = useCallback(
     index: number
   ) => {
     return (
+      <View key={exam._id} style={styles.exploreExamItem}>
       <TouchableOpacity
-        key={exam._id}
         style={[styles.categoryCard, getExamCardStyle(index)]}
         activeOpacity={0.8}
-        onPress={() =>
-          handleExamPress(exam)
-        }
+        onPress={() => handleExamPress(exam)}
         onPressIn={() => { void getExamById(exam._id).catch(() => undefined); }}
       >
         <View
@@ -548,6 +598,17 @@ const fetchExams = useCallback(
           {exam.name}
         </Text>
       </TouchableOpacity>
+      <TouchableOpacity
+        style={[styles.exploreEnrollButton, enrolledExams.some((item) => item._id === exam._id) && styles.exploreEnrolledButton]}
+        onPress={() => toggleExamEnrollment(exam)}
+        disabled={enrollmentBusyId === exam._id}
+        activeOpacity={0.85}
+      >
+        <Text style={[styles.exploreEnrollText, enrolledExams.some((item) => item._id === exam._id) && styles.exploreEnrolledText]} numberOfLines={1}>
+          {enrollmentBusyId === exam._id ? "Saving…" : enrolledExams.some((item) => item._id === exam._id) ? "✓ Added to my exams" : "+ Add to my exam"}
+        </Text>
+      </TouchableOpacity>
+      </View>
     );
   };
 
@@ -576,6 +637,7 @@ const fetchExams = useCallback(
             onRefresh={async () => {
               await Promise.all([
                 fetchExams(true),
+                fetchEnrolledExams(),
                 fetchDashboardStats(),
                 fetchFeaturedTest(),
                 fetchRecentAttempts(),
@@ -631,6 +693,43 @@ const fetchExams = useCallback(
             }
           />
         </View>
+
+        <View style={styles.sectionHeader}>
+          <View>
+            <Text style={styles.sectionTitle}>Enrolled Exams &amp; Test Series</Text>
+            <Text style={styles.enrolledSubtitle}>Open a selected exam to start its tests</Text>
+          </View>
+          <TouchableOpacity style={styles.addExamButton} onPress={handleSeeAllExams} activeOpacity={0.85}>
+            <Text style={styles.addExamButtonText}>＋ Add Exam</Text>
+          </TouchableOpacity>
+        </View>
+        {enrolledLoading ? (
+          <View style={styles.enrolledEmpty}><ActivityIndicator size="small" color="#0A91A8" /></View>
+        ) : enrolledExams.length ? (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.enrolledList}>
+            {enrolledExams.map((exam, index) => (
+              <TouchableOpacity key={exam._id} style={styles.enrolledCard} activeOpacity={0.85} onPress={() => navigation.navigate("ExamDetails", { examId: exam._id })}>
+                <View style={[styles.enrolledIcon, { backgroundColor: ["#DDF6FA", "#E8E5FF", "#E1F5E9", "#FFF0D8"][index % 4] }]}>
+                  <Text style={styles.enrolledEmoji}>{getExamEmoji(exam.shortName || "")}</Text>
+                </View>
+                <View style={styles.enrolledCardCopy}>
+                  <Text style={styles.enrolledExamShort} numberOfLines={1}>{exam.shortName || "Enrolled exam"}</Text>
+                  <Text style={styles.enrolledExamName} numberOfLines={2}>{exam.name}</Text>
+                  <Text style={styles.enrolledOpen}>Open exam & tests  ›</Text>
+                </View>
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
+        ) : (
+          <TouchableOpacity style={styles.enrolledEmptyCard} onPress={handleSeeAllExams} activeOpacity={0.85}>
+            <Text style={styles.enrolledEmptyIcon}>＋</Text>
+            <View style={styles.enrolledCardCopy}>
+              <Text style={styles.enrolledExamShort}>Add an exam to get started</Text>
+              <Text style={styles.enrolledExamName}>Your enrolled exams and test series will appear here.</Text>
+            </View>
+            <Text style={styles.continueArrow}>›</Text>
+          </TouchableOpacity>
+        )}
 
         {/* =================================================
             EXPLORE EXAMS
@@ -1282,6 +1381,21 @@ const styles = StyleSheet.create({
     color: "#111827",
   },
 
+  enrolledSubtitle: { marginTop: 4, color: "#718096", fontSize: 11 },
+  addExamButton: { backgroundColor: "#0A91A8", paddingHorizontal: 13, paddingVertical: 9, borderRadius: 12 },
+  addExamButtonText: { color: "#FFFFFF", fontSize: 12, fontWeight: "800" },
+  enrolledList: { paddingHorizontal: 20, paddingBottom: 3, gap: 11 },
+  enrolledCard: { width: 230, minHeight: 114, padding: 14, borderRadius: 17, backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#DDECF0", flexDirection: "row", alignItems: "center", elevation: 2 },
+  enrolledIcon: { width: 48, height: 48, borderRadius: 15, alignItems: "center", justifyContent: "center", marginRight: 11 },
+  enrolledEmoji: { fontSize: 23 },
+  enrolledCardCopy: { flex: 1, minWidth: 0 },
+  enrolledExamShort: { color: "#152538", fontSize: 13, fontWeight: "800" },
+  enrolledExamName: { color: "#69788A", fontSize: 11, lineHeight: 15, marginTop: 4 },
+  enrolledOpen: { color: "#0789A2", fontSize: 10, fontWeight: "800", marginTop: 8 },
+  enrolledEmpty: { height: 78, alignItems: "center", justifyContent: "center" },
+  enrolledEmptyCard: { marginHorizontal: 20, padding: 14, minHeight: 82, borderRadius: 16, backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#DDECF0", flexDirection: "row", alignItems: "center" },
+  enrolledEmptyIcon: { color: "#0A91A8", backgroundColor: "#DDF6FA", overflow: "hidden", textAlign: "center", textAlignVertical: "center", width: 44, height: 44, borderRadius: 14, fontSize: 25, marginRight: 12 },
+
   seeAll: {
     color: "#6D28D9",
     fontSize: 13,
@@ -1373,6 +1487,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
   },
 
+  exploreExamItem: { width: 142, alignItems: "center", marginHorizontal: 2 },
+
   categoryCard: {
     width: 132,
     minHeight: 148,
@@ -1384,6 +1500,11 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     marginHorizontal: 5,
   },
+
+  exploreEnrollButton: { width: 132, minHeight: 34, marginTop: 6, marginHorizontal: 5, paddingHorizontal: 5, borderRadius: 10, backgroundColor: "#0A91A8", alignItems: "center", justifyContent: "center" },
+  exploreEnrolledButton: { backgroundColor: "#E2F5EA", borderWidth: 1, borderColor: "#BCE6CC" },
+  exploreEnrollText: { color: "#FFFFFF", fontSize: 9, fontWeight: "800", textAlign: "center" },
+  exploreEnrolledText: { color: "#168653" },
 
   examCardLavender: { backgroundColor: "#F2E9FF" },
   examCardBlue: { backgroundColor: "#E4F2FF" },
