@@ -23,6 +23,8 @@ import {
   Subject,
 } from "../../services/examService";
 import { API_BASE_URL } from "../../config/api";
+import StudyPdfLinks from "../../components/StudyPdfLinks";
+import type { StudyMaterial } from "../../services/examService";
 
 type Props = NativeStackScreenProps<
   AppStackParamList,
@@ -73,6 +75,8 @@ const SubjectDetailScreen = ({
 
   const [sections, setSections] =
     useState<ContentSection[]>([]);
+
+  const [studyMaterials, setStudyMaterials] = useState<StudyMaterial[]>([]);
 
   const [activeSectionId, setActiveSectionId] =
     useState("all");
@@ -165,6 +169,10 @@ const SubjectDetailScreen = ({
         setExam(data.exam);
 
         setSubject(selectedSubject);
+        setStudyMaterials((data.materials || []).filter((item) => {
+          const materialSubjectId = item.subjectId && typeof item.subjectId === "object" ? item.subjectId._id : item.subjectId;
+          return materialSubjectId === selectedSubject._id;
+        }));
 
         const subjectSections = (data.sections || []).filter((section) => {
           const sectionSubjectId =
@@ -404,6 +412,10 @@ const SubjectDetailScreen = ({
   const visibleSeries = activeSectionId === "all"
     ? seriesList.filter((item) => !item.sectionId || !visibleSubjectSectionIds.has(item.sectionId))
     : seriesList.filter((item) => item.sectionId === activeSectionId);
+  const visibleStudyMaterials = studyMaterials.filter((item) => {
+    const materialSectionId = item.sectionId && typeof item.sectionId === "object" ? item.sectionId._id : item.sectionId;
+    return activeSectionId === "all" ? !materialSectionId : materialSectionId === activeSectionId;
+  });
 
   // ==========================================
   // RENDER
@@ -579,6 +591,8 @@ const SubjectDetailScreen = ({
               </TouchableOpacity>
             ))}
           </ScrollView>
+
+          <StudyPdfLinks materials={visibleStudyMaterials} />
 
           {/* ================================= */}
           {/* NO SERIES */}

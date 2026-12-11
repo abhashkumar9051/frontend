@@ -56,6 +56,17 @@ export interface ContentSection {
   isActive?: boolean;
 }
 
+export interface StudyMaterial {
+  _id: string;
+  examId: string | { _id: string; name?: string };
+  subjectId?: string | { _id: string; name?: string } | null;
+  sectionId?: string | { _id: string; title?: string; placement?: string } | null;
+  title: string;
+  fileName: string;
+  size: number;
+  url: string;
+}
+
 // ==========================================
 // TEST SERIES
 // ==========================================
@@ -102,6 +113,7 @@ export interface ExamDetails {
   subjects: Subject[];
   series: TestSeries[];
   sections: ContentSection[];
+  materials: StudyMaterial[];
   testCount?: number;
 }
 
@@ -153,6 +165,7 @@ export const getExamById = (
     subjects: data.subjects || [],
     series: data.series || [],
     sections: data.sections || [],
+    materials: data.materials || [],
     testCount: Number.isFinite(Number(data.testCount))
       ? Number(data.testCount)
       : undefined,

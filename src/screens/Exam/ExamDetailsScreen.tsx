@@ -35,6 +35,8 @@ import { API_BASE_URL } from "../../config/api";
 import { getCachedJson } from "../../services/queryCache";
 import { getSavedUser, getToken } from "../../services/authService";
 import CouponCodeModal from "../../components/CouponCodeModal";
+import StudyPdfLinks from "../../components/StudyPdfLinks";
+import type { StudyMaterial } from "../../services/examService";
 
 type Props = NativeStackScreenProps<
   AppStackParamList,
@@ -90,6 +92,8 @@ const ExamDetailsScreen = ({
 
   const [examSections, setExamSections] =
     useState<ContentSection[]>([]);
+
+  const [studyMaterials, setStudyMaterials] = useState<StudyMaterial[]>([]);
 
   const [testSeries, setTestSeries] = useState<
     Awaited<ReturnType<typeof getExamById>>["series"]
@@ -249,6 +253,7 @@ const ExamDetailsScreen = ({
 
         setExam(data.exam);
         setTestSeries(data.series || []);
+        setStudyMaterials(data.materials || []);
         setExamTestCount(
           Number.isFinite(Number(data.testCount))
             ? Number(data.testCount)
@@ -576,6 +581,8 @@ const ExamDetailsScreen = ({
       );
     };
 
+  const examPdfMaterials = studyMaterials.filter((item) => !item.subjectId && !item.sectionId);
+
   // ==========================================
   // RENDER
   // ==========================================
@@ -854,6 +861,8 @@ const ExamDetailsScreen = ({
               </View>
             </Section>
 
+            {examPdfMaterials.length > 0 && <Section title="Exam PDFs" subtitle="Study material for the entire exam."><StudyPdfLinks materials={examPdfMaterials} /></Section>}
+
             {/* WHAT YOU GET */}
 
             <Section
@@ -983,6 +992,7 @@ const ExamDetailsScreen = ({
             title="PYQ"
             subtitle="Previous year question tests"
           >
+            <StudyPdfLinks materials={pyqSection ? studyMaterials.filter((item) => String(typeof item.sectionId === "object" ? item.sectionId?._id : item.sectionId || "") === pyqSection._id) : []} />
             {pyqSeries.length > 0 ? pyqSeries.map((item) => {
               const itemSubject =
                 item.subjectId && typeof item.subjectId === "object"
@@ -1033,16 +1043,20 @@ const ExamDetailsScreen = ({
           </Section>
         )}
 
-        {examSections.map((section) =>
-          section._id !== pyqSection?._id && tab === section._id && (
+        {examSections.map((section) => {
+          if (section._id === pyqSection?._id || tab !== section._id) return null;
+          const sectionMaterials = studyMaterials.filter((item) => String(typeof item.sectionId === "object" ? item.sectionId?._id : item.sectionId || "") === section._id);
+          const sectionTestsForDisplay = sectionTests[section._id] || [];
+          return (
           <Section
             key={section._id}
             title={section.title}
             subtitle={`Tests in ${section.title}`}
           >
-            {(sectionTests[section._id] || []).length === 0 ? (
+            <StudyPdfLinks materials={sectionMaterials} />
+            {sectionTestsForDisplay.length === 0 && sectionMaterials.length === 0 ? (
               <EmptySectionTests title={section.title} />
-            ) : (sectionTests[section._id] || []).map((test) => (
+            ) : sectionTestsForDisplay.map((test) => (
               <TouchableOpacity
                 key={test._id}
                 style={styles.subjectRow}
@@ -1069,7 +1083,8 @@ const ExamDetailsScreen = ({
               </TouchableOpacity>
             ))}
           </Section>
-        ))}
+          );
+        })}
 
         <View
           style={{
