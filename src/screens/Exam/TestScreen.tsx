@@ -1773,6 +1773,7 @@ type Props = NativeStackScreenProps<
 >;
 
 const API_URL = API_BASE_URL;
+const DEFAULT_SECTION_KEY = "__default_questions__";
 
 /* ================================================= */
 /* TYPES */
@@ -1810,6 +1811,8 @@ type Question = {
 type TestData = {
   _id: string;
   title?: string;
+  defaultSectionName?: string;
+  seriesTitle?: string;
   name?: string;
 
   description?: string;
@@ -1847,7 +1850,7 @@ const TestScreen = ({
 
   const [currentIndex, setCurrentIndex] =
     useState(0);
-  const [activeSection, setActiveSection] = useState("");
+  const [activeSection, setActiveSection] = useState(DEFAULT_SECTION_KEY);
 
   const [answers, setAnswers] =
     useState<Record<string, number>>({});
@@ -1954,6 +1957,8 @@ const TestScreen = ({
         setTest(
           data.test || null
         );
+        setActiveSection(DEFAULT_SECTION_KEY);
+        setCurrentIndex(0);
 
         setQuestions(
           sortedQuestions
@@ -2024,9 +2029,19 @@ const TestScreen = ({
   /* ================================================= */
 
   const normalizeSection = (value?: string) => (value || "").trim().toLocaleLowerCase();
-  const visibleQuestions = activeSection
-    ? questions.filter((item) => normalizeSection(item.sectionName) === normalizeSection(activeSection))
-    : questions;
+  const defaultSectionName = test?.defaultSectionName || test?.seriesTitle || test?.title || "Test series";
+  const isDefaultQuestion = (item: Question) => {
+    const name = normalizeSection(item.sectionName);
+    return !name || name === normalizeSection(defaultSectionName) || name === "all questions";
+  };
+  const availableSections = Array.from(new Set([
+    ...(test?.sections || []),
+    ...questions.map((item) => item.sectionName?.trim()).filter((section): section is string => Boolean(section)),
+  ])).filter((section) => normalizeSection(section) !== "all questions" && normalizeSection(section) !== normalizeSection(defaultSectionName));
+  const activeSectionLabel = activeSection === DEFAULT_SECTION_KEY ? defaultSectionName : activeSection;
+  const visibleQuestions = activeSection === DEFAULT_SECTION_KEY
+    ? questions.filter(isDefaultQuestion)
+    : questions.filter((item) => normalizeSection(item.sectionName) === normalizeSection(activeSection));
   const currentQuestion = visibleQuestions[currentIndex];
   const currentQuestionId = currentQuestion?._id;
 
@@ -2726,15 +2741,23 @@ submitTestRef.current = submitTest;
     );
   }
 
-  if (activeSection && visibleQuestions.length === 0) {
+  if (questions.length > 0 && visibleQuestions.length === 0) {
     return (
       <SafeAreaView style={styles.center}>
         <StatusBar barStyle="dark-content" />
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingHorizontal: 12, paddingVertical: 8 }}>
+          <TouchableOpacity onPress={() => { setActiveSection(DEFAULT_SECTION_KEY); setCurrentIndex(0); }} style={{ paddingHorizontal: 15, paddingVertical: 9, borderRadius: 18, backgroundColor: activeSection === DEFAULT_SECTION_KEY ? "#126B83" : "#EAF2F5" }}>
+            <Text style={{ color: activeSection === DEFAULT_SECTION_KEY ? "#FFFFFF" : "#47616D", fontSize: 12, fontWeight: "800" }}>{defaultSectionName}</Text>
+          </TouchableOpacity>
+          {availableSections.map((section) => <TouchableOpacity key={section} onPress={() => { setActiveSection(section); setCurrentIndex(0); }} style={{ paddingHorizontal: 15, paddingVertical: 9, borderRadius: 18, backgroundColor: normalizeSection(activeSection) === normalizeSection(section) ? "#126B83" : "#EAF2F5" }}>
+            <Text style={{ color: normalizeSection(activeSection) === normalizeSection(section) ? "#FFFFFF" : "#47616D", fontSize: 12, fontWeight: "800" }}>{section}</Text>
+          </TouchableOpacity>)}
+        </ScrollView>
         <Text style={styles.errorIcon}>📚</Text>
         <Text style={styles.errorTitle}>Is section mein questions nahi hain</Text>
-        <Text style={styles.errorText}>{activeSection} section mein abhi koi question assign nahi hua.</Text>
-        <TouchableOpacity style={styles.retryButton} onPress={() => { setActiveSection(""); setCurrentIndex(0); }}>
-          <Text style={styles.retryText}>All Questions par wapas jaayein</Text>
+        <Text style={styles.errorText}>{activeSectionLabel} section mein abhi koi question assign nahi hua.</Text>
+        <TouchableOpacity style={styles.retryButton} onPress={() => { setActiveSection(DEFAULT_SECTION_KEY); setCurrentIndex(0); }}>
+          <Text style={styles.retryText}>{defaultSectionName} par wapas jaayein</Text>
         </TouchableOpacity>
       </SafeAreaView>
     );
@@ -2897,11 +2920,11 @@ submitTestRef.current = submitTest;
           false
         }
       >
-        {!!(test?.sections?.length || questions.some((item) => item.sectionName)) && <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingBottom: 12 }}>
-          <TouchableOpacity onPress={() => { setActiveSection(""); setCurrentIndex(0); }} style={{ paddingHorizontal: 15, paddingVertical: 9, borderRadius: 18, backgroundColor: !activeSection ? "#126B83" : "#EAF2F5" }}>
-            <Text style={{ color: !activeSection ? "#FFFFFF" : "#47616D", fontSize: 12, fontWeight: "800" }}>All Questions</Text>
+        {questions.length > 0 && <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingBottom: 12 }}>
+          <TouchableOpacity onPress={() => { setActiveSection(DEFAULT_SECTION_KEY); setCurrentIndex(0); }} style={{ paddingHorizontal: 15, paddingVertical: 9, borderRadius: 18, backgroundColor: activeSection === DEFAULT_SECTION_KEY ? "#126B83" : "#EAF2F5" }}>
+            <Text style={{ color: activeSection === DEFAULT_SECTION_KEY ? "#FFFFFF" : "#47616D", fontSize: 12, fontWeight: "800" }}>{defaultSectionName}</Text>
           </TouchableOpacity>
-          {Array.from(new Set([...(test?.sections || []), ...questions.map((item) => item.sectionName?.trim()).filter((section): section is string => Boolean(section))])).map((section) => <TouchableOpacity key={section} onPress={() => {
+          {availableSections.map((section) => <TouchableOpacity key={section} onPress={() => {
             setActiveSection(section);
             setCurrentIndex(0);
           }} style={{ paddingHorizontal: 15, paddingVertical: 9, borderRadius: 18, backgroundColor: normalizeSection(activeSection) === normalizeSection(section) ? "#126B83" : "#EAF2F5" }}>
@@ -2918,7 +2941,7 @@ submitTestRef.current = submitTest;
           </View>
 
           <Text style={{ color: "#47616D", fontSize: 12, fontWeight: "800", marginLeft: 8 }}>
-            SECTION: {currentQuestion.sectionName || activeSection || "All Questions"}
+            SECTION: {isDefaultQuestion(currentQuestion) ? defaultSectionName : currentQuestion.sectionName || activeSectionLabel}
           </Text>
         </View>
 
@@ -3104,7 +3127,7 @@ submitTestRef.current = submitTest;
           <SafeAreaView style={styles.paletteSheet}>
             <View style={styles.paletteHeader}>
               <View style={styles.paletteHeaderTextWrap}>
-              <Text style={styles.paletteTitle}>{paletteView === "paper" ? "Question Paper" : activeSection || "All Questions"}</Text>
+              <Text style={styles.paletteTitle}>{paletteView === "paper" ? "Question Paper" : activeSectionLabel}</Text>
                 <Text style={styles.paletteSubtitle}>Question par tap karke open karein</Text>
               </View>
 
