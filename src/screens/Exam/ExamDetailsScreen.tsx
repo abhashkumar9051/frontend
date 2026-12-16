@@ -157,7 +157,7 @@ const ExamDetailsScreen = ({
       if (!orderResponse.ok) throw new Error(orderData.message || "Could not start payment.");
       if (orderData.free && orderData.unlocked) {
         setPremiumUnlocked(true);
-        Alert.alert("Free access activated", "The exam premium package is free under the current offer.");
+        Alert.alert("Free access activated", orderData.isLifetime ? "The exam premium package is free with no expiry." : "The exam premium package is free under the current offer.");
         return;
       }
 
@@ -509,6 +509,7 @@ const ExamDetailsScreen = ({
   const offerPrice = Number(exam.offerPrice || 0);
   const offerActive = exam.isOfferActive === true || (exam.isOfferActive == null && offerPrice > 0);
   const hasCustomPrice = offerActive && offerPrice >= 0;
+  const hasFreeAdminPrice = hasCustomPrice && offerPrice === 0;
   const hasOffer = hasCustomPrice && offerPrice < packagePrice;
 
   const pyqSeries = testSeries.filter(
@@ -738,10 +739,10 @@ const ExamDetailsScreen = ({
 
         </View>
 
-        {testSeries.some((item) => item.isPremium) && (
+        {testSeries.some((item) => item.isPremium) && !hasFreeAdminPrice && (
           <TouchableOpacity
             disabled={premiumUnlocked || buyingPremium}
-            onPress={() => setCouponModalVisible(true)}
+            onPress={() => hasFreeAdminPrice ? void buyExamPremium() : setCouponModalVisible(true)}
             style={{
               marginHorizontal: 18,
               marginTop: 16,
@@ -757,15 +758,15 @@ const ExamDetailsScreen = ({
                 <Text style={{ color: "#166534", fontSize: 15, fontWeight: "700" }}>✓ Full Exam Premium Unlocked</Text>
               ) : (
                 <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", flexWrap: "wrap" }}>
-                  <Text style={{ color: "#FFFFFF", fontSize: 15, fontWeight: "700" }}>Unlock All Premium Tests · </Text>
-                  {hasOffer && (
+                  {!hasFreeAdminPrice && <Text style={{ color: "#FFFFFF", fontSize: 15, fontWeight: "700" }}>Unlock All Premium Tests · </Text>}
+                  {!hasFreeAdminPrice && hasOffer && (
                     <View style={{ position: "relative", marginRight: 6 }}>
                       <Text style={{ color: "#FFFFFF", fontSize: 15, fontWeight: "700" }}>₹{packagePrice}</Text>
                       <View style={{ position: "absolute", left: -2, right: -2, top: "52%", height: 3, borderRadius: 2, backgroundColor: "#FF3030" }} />
                     </View>
                   )}
-                  <Text style={{ color: "#FFFFFF", fontSize: 15, fontWeight: "700" }}>₹{hasCustomPrice ? offerPrice : packagePrice}</Text>
-                  <Text style={{ width: "100%", color: "#E0E7FF", fontSize: 12, fontWeight: "600", textAlign: "center", marginTop: 4 }}>Valid for 6 months</Text>
+                  <Text style={{ color: "#FFFFFF", fontSize: 15, fontWeight: "700" }}>{hasFreeAdminPrice ? "Get Free Premium Access" : `₹${hasCustomPrice ? offerPrice : packagePrice}`}</Text>
+                  {!hasFreeAdminPrice && <Text style={{ width: "100%", color: "#E0E7FF", fontSize: 12, fontWeight: "600", textAlign: "center", marginTop: 4 }}>Valid for 6 months</Text>}
                 </View>
               )
             )}

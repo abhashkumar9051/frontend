@@ -40,7 +40,8 @@ type PremiumExam = {
   examName: string;
   examShortName?: string;
   purchasedAt: string;
-  validUntil: string;
+  validUntil: string | null;
+  isLifetime?: boolean;
   isActive: boolean;
 };
 
@@ -421,8 +422,7 @@ const ProfileScreen = ({ navigation }: Props) => {
                 <View style={styles.infoContent}>
                   <Text style={styles.infoLabel}>{item.examName || item.examShortName || "Exam"}</Text>
                   <Text style={styles.premiumDate}>
-                    {item.isActive ? "Valid until " : "Expired on "}
-                    {new Date(item.validUntil).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" })}
+                    {item.isLifetime ? "No expiry" : `${item.isActive ? "Valid until " : "Expired on "}${item.validUntil ? new Date(item.validUntil).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" }) : ""}`}
                   </Text>
                 </View>
                 <Text style={item.isActive ? styles.premiumActive : styles.premiumExpired}>
