@@ -58,8 +58,8 @@ export default function AppDrawer({ visible, onClose, navigation }: Props) {
 
   useEffect(() => {
     if (!visible) return;
-    void loadDirectory();
-    const timer = setInterval(() => { void loadDirectory(false); }, 30_000);
+    loadDirectory();
+    const timer = setInterval(() => { loadDirectory(false); }, 30_000);
     return () => clearInterval(timer);
   }, [loadDirectory, visible]);
 
@@ -107,17 +107,17 @@ export default function AppDrawer({ visible, onClose, navigation }: Props) {
             <View style={styles.peopleSection}>
               <View style={styles.peopleHeading}><Text style={styles.peopleTitle}>Active users</Text><View style={styles.onlineCount}><View style={styles.onlineCountDot} /><Text style={styles.onlineCountText}>{onlineUsers.length}</Text></View></View>
               <MenuItem icon="●" label={loadingUsers ? "Loading active users…" : `View active users (${onlineUsers.length})`} active={activeRoute === "UsersDirectory"} onPress={goActiveUsers} />
-              <View style={{ height: 7 }} />
+              <View style={styles.menuSpacer} />
               <MenuItem icon="♙" label="All users" active={activeRoute === "UsersDirectory"} onPress={goAllUsers} />
             </View>
             {userError ? <Text style={styles.peopleError}>{userError}</Text> : null}
 
             <View style={styles.channelSection}>
               <Text style={styles.sectionLabel}>JOIN OUR CHANNELS</Text>
-              <TouchableOpacity style={styles.channelButton} onPress={() => void openChannel("https://chat.whatsapp.com/GYstLRV3DGgGeqhWMLY6Lx")} accessibilityRole="button">
+              <TouchableOpacity style={styles.channelButton} onPress={() => openChannel("https://chat.whatsapp.com/GYstLRV3DGgGeqhWMLY6Lx")} accessibilityRole="button">
                 <Text style={[styles.channelIcon, styles.whatsappIcon]}>◉</Text><Text style={styles.channelLabel}>WhatsApp Channel</Text><Text style={styles.externalIcon}>↗</Text>
               </TouchableOpacity>
-              <TouchableOpacity style={styles.channelButton} onPress={() => void openChannel("https://t.me/genzexam_online")} accessibilityRole="button">
+              <TouchableOpacity style={styles.channelButton} onPress={() => openChannel("https://t.me/genzexam_online")} accessibilityRole="button">
                 <Text style={[styles.channelIcon, styles.telegramIcon]}>➤</Text><Text style={styles.channelLabel}>Telegram Channel</Text><Text style={styles.externalIcon}>↗</Text>
               </TouchableOpacity>
             </View>
@@ -153,6 +153,7 @@ const styles = StyleSheet.create({
   drawerScroll: { flex: 1 },
   drawerScrollContent: { paddingBottom: 18 },
   menuList: { gap: 7 },
+  menuSpacer: { height: 7 },
   menuItem: { minHeight: 51, paddingHorizontal: 11, borderRadius: 14, flexDirection: "row", alignItems: "center", backgroundColor: "#19263A", borderWidth: 1, borderColor: "#24334A" },
   menuItemActive: { backgroundColor: "#153847", borderColor: "#1D8292" },
   menuIcon: { width: 32, height: 32, overflow: "hidden", borderRadius: 10, color: "#59C8D4", backgroundColor: "#263950", textAlign: "center", textAlignVertical: "center", fontSize: 17, fontWeight: "800", marginRight: 10 },
