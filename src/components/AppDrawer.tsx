@@ -11,6 +11,7 @@ type Props = {
   navigation: NavigationProp<AppStackParamList>;
 };
 
+
 const drawerWidth = Math.min(Dimensions.get("window").width * 0.84, 330);
 type DirectoryUser = { userId: string; name: string; profileImage?: string; isOnline: boolean };
 
