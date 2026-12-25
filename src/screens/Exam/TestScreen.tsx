@@ -1758,6 +1758,7 @@ import {
   StatusBar,
   StyleSheet,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
@@ -1783,6 +1784,7 @@ type Question = {
   _id: string;
   testId: string;
   sectionName?: string;
+  questionType?: "MCQ" | "MSQ" | "NAT";
 
   question?: string;
   questionText?: string;
@@ -1797,8 +1799,9 @@ type Question = {
   optionD?: string;
 
   answer?: number;
-  correctAnswer?: number;
+  correctAnswer?: number | string;
   correctOption?: number;
+  correctOptions?: number[];
 
   explanation?: string;
 
@@ -1853,7 +1856,7 @@ const TestScreen = ({
   const [activeSection, setActiveSection] = useState(DEFAULT_SECTION_KEY);
 
   const [answers, setAnswers] =
-    useState<Record<string, number>>({});
+    useState<Record<string, number | number[] | string>>({});
 
   const [markedForReview, setMarkedForReview] =
     useState<Record<string, boolean>>({});
@@ -1862,7 +1865,7 @@ const TestScreen = ({
     useState<Record<string, boolean>>({});
 
   const [selectedOption, setSelectedOption] =
-    useState<number | null>(null);
+    useState<number | number[] | string | null>(null);
 
   const [loading, setLoading] =
     useState(true);
@@ -2246,17 +2249,16 @@ const TestScreen = ({
       return;
     }
 
-    setSelectedOption(
-      optionIndex
-    );
-
-    setAnswers(
-      (previous) => ({
-        ...previous,
-        [currentQuestion._id]:
-          optionIndex,
-      })
-    );
+    setAnswers((previous) => {
+      if (currentQuestion.questionType !== "MSQ") {
+        setSelectedOption(optionIndex);
+        return { ...previous, [currentQuestion._id]: optionIndex };
+      }
+      const current = Array.isArray(previous[currentQuestion._id]) ? previous[currentQuestion._id] as number[] : [];
+      const next = current.includes(optionIndex) ? current.filter((value) => value !== optionIndex) : [...current, optionIndex].sort((a, b) => a - b);
+      setSelectedOption(next);
+      return { ...previous, [currentQuestion._id]: next };
+    });
   };
 
   /* ================================================= */
@@ -3000,14 +3002,29 @@ submitTestRef.current = submitTest;
             styles.optionsContainer
           }
         >
+          {currentQuestion.questionType === "NAT" ? <>
+            <Text style={styles.natPrompt}>Enter the numerical answer</Text>
+            <TextInput
+              style={styles.natInput}
+              keyboardType="decimal-pad"
+              value={typeof selectedOption === "string" ? selectedOption : ""}
+              onChangeText={(value) => {
+                setSelectedOption(value);
+                setAnswers((previous) => ({ ...previous, [currentQuestion._id]: value }));
+              }}
+              placeholder="Enter your answer"
+              editable={!submittedRef.current}
+            />
+          </> : <>
+          {currentQuestion.questionType === "MSQ" && <Text style={styles.natPrompt}>Select all correct options</Text>}
           {options.map(
             (
               option,
               index
             ) => {
-              const isSelected =
-                selectedOption ===
-                index;
+              const isSelected = currentQuestion.questionType === "MSQ"
+                ? Array.isArray(selectedOption) && selectedOption.includes(index)
+                : selectedOption === index;
 
               return (
                 <TouchableOpacity
@@ -3062,6 +3079,7 @@ submitTestRef.current = submitTest;
               );
             }
           )}
+          </>}
         </View>
 
         {/* EXPLANATION IS NOT SHOWN DURING TEST */}
@@ -3895,6 +3913,9 @@ const styles =
     optionsContainer: {
       gap: 12,
     },
+
+    natPrompt: { color: "#64748B", fontSize: 14, fontWeight: "600", marginBottom: 2 },
+    natInput: { minHeight: 54, borderWidth: 1, borderColor: "#CBD5E1", borderRadius: 12, paddingHorizontal: 14, backgroundColor: "#FFFFFF", color: "#111827", fontSize: 17 },
 
     option: {
       minHeight: 62,
