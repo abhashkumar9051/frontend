@@ -1815,6 +1815,7 @@ type TestData = {
   _id: string;
   title?: string;
   defaultSectionName?: string;
+  hideQuestionPrefix4Chars?: boolean;
   seriesTitle?: string;
   name?: string;
 
@@ -2199,12 +2200,13 @@ const TestScreen = ({
   const getQuestionText = (
     question: Question
   ) => {
-    return (
+    const text = (
       question.questionText ||
       question.question ||
       question.text ||
       "Question text unavailable"
     );
+    return test?.hideQuestionPrefix4Chars ? Array.from(text).slice(4).join("").trimStart() : text;
   };
 
   /* ================================================= */
